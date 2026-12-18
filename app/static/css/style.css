@@ -77,6 +77,9 @@ a {
 .content {
   padding: 24px 32px 40px;
   display: grid;
+  /* minmax(0, 1fr): a wide table scrolls inside its card instead of
+     stretching the whole page on tablets. */
+  grid-template-columns: minmax(0, 1fr);
   gap: 24px;
 }
 
@@ -363,6 +366,7 @@ a {
 /* ---------- Tables ---------- */
 .table-wrap {
   overflow-x: auto;
+  position: relative; /* keeps hidden labels inside the scroll area */
 }
 
 .table {
@@ -636,7 +640,7 @@ a.stat-card:hover {
 
 .dashboard-grid {
   display: grid;
-  grid-template-columns: 2fr 1fr;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
   gap: 24px;
   align-items: start;
 }
@@ -863,7 +867,7 @@ a.stat-card:hover {
   }
 
   .dashboard-grid {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .activity-grid {
@@ -923,6 +927,10 @@ a.stat-card:hover {
 @media (max-width: 600px) {
   .page-subtitle {
     display: none;
+  }
+
+  .topbar {
+    flex-wrap: wrap;
   }
 
   .topbar-actions .btn {
