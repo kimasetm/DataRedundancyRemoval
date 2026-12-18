@@ -1,0 +1,24 @@
+# Render Blueprint: describes the web service so it can be created from the repo.
+# Nothing is created until you apply it in the Render dashboard yourself.
+# Secrets are NOT stored here: "sync: false" means Render asks you for the value.
+services:
+  - type: web
+    name: assetguard-it
+    runtime: python
+    plan: free
+    branch: main
+    buildCommand: pip install -r requirements.txt
+    startCommand: gunicorn -c gunicorn.conf.py wsgi:app
+    healthCheckPath: /health
+    autoDeploy: false
+    envVars:
+      - key: APP_ENV
+        value: production
+      - key: SECRET_KEY
+        generateValue: true   # Render creates a long random value
+      - key: DATABASE_URL
+        sync: false           # paste your Neon connection string in the dashboard
+      - key: ADMIN_USERNAME
+        sync: false
+      - key: ADMIN_PASSWORD
+        sync: false           # used only to create the first admin; remove afterwards
