@@ -13,8 +13,12 @@ Removal System).
   equipment by department
 - Register, edit and delete equipment (deleting asks for confirmation first)
 - Server-side validation of every field, plus instant checks in the browser
-- Duplicate prevention on Asset ID and serial number (ignores case and
-  surrounding spaces), enforced by database `UNIQUE` constraints as well
+- Duplicate detection that classifies every new record as unique, duplicate,
+  possible false positive (needs review) or conflicting/invalid
+- Review step for similar equipment: confirm it is a different device, or
+  reject it as the same one
+- Protection against double submissions (one-time form tokens)
+- Audit log of every detection decision
 - Inventory search across all text fields, with department and status
   filters and sorting
 - Transactions with rollback and clear error messages if the database fails
@@ -48,12 +52,51 @@ flask --app run seed-demo
 flask --app run remove-demo
 ```
 
+## How duplicate detection works
+
+Every new record goes through these steps. The first one that applies decides
+the result.
+
+1. **Validate.** Missing or badly formatted fields make it **Invalid data**.
+2. **Normalize.** Asset IDs and serial numbers are uppercased and trimmed, and
+   extra spaces are removed from every field.
+3. **Exact check.** The Asset ID and serial number are looked up in the
+   database.
+   - Both belong to the same record: **Duplicate data**, blocked.
+   - Only one matches, or they belong to two different records:
+     **Conflicting data**, blocked.
+4. **Similarity check.** Manufacturer, model and name are compared with every
+   record, ignoring case, spaces, punctuation and company suffixes such as
+   "Inc.".
+   - Model numbers must be identical (5440 is not 5450).
+   - Small typos are tolerated ("Lattitude").
+   - A close match makes it a **Possible false positive**, which needs review.
+5. Otherwise it is **Unique data** and is saved.
+
+A possible false positive is never saved automatically. The user sees the
+similar records and chooses one of two options:
+
+- **Confirm and register**, after ticking "this is a different physical
+  device". It is saved as verified.
+- **Same equipment: don't register.** Nothing is saved, and the attempt counts
+  as a prevented duplicate.
+
+If another similar record appears before the user confirms, they must review
+again.
+
+No confirmation can override the Asset ID or serial-number rules, which the
+database also enforces with `UNIQUE` constraints. Every registration form
+carries a one-time token saved in the same transaction as the equipment, so a
+double click or a second tab can never save the same form twice. Every
+decision is written to the audit log (`/audit-log/`).
+
 ## Database
 
 | Table | Purpose |
 |---|---|
 | `equipment` | One row per registered item. `asset_id` and `serial_number` are stored uppercase and are `UNIQUE`. `status` is `verified` or `pending` (enforced by a `CHECK` constraint). `department` and `status` are indexed for filtering. |
-| `duplicate_attempts` | One row per blocked duplicate registration or edit. The dashboard counts these rows. |
+| `audit_log` | One row per detection decision: duplicate blocked, conflict blocked, rejected after review, confirmed as different equipment, repeated submission ignored. Rows are only ever added. |
+| `submission_tokens` | One-time form tokens (`UNIQUE`) that stop the same form from being saved twice. |
 
 Set `DATABASE_URL` to use PostgreSQL instead of SQLite. `postgres://` URLs
 are converted automatically. The PostgreSQL driver is added in the
@@ -74,9 +117,11 @@ app/
   extensions.py         SQLAlchemy instance with portable constraint names
   models.py             Equipment and DuplicateAttempt tables
   commands.py           seed-demo / remove-demo CLI commands
-  services/equipment.py validation, duplicate checks, transactions, queries
+  services/detection.py duplicate-detection algorithm (classification)
+  services/equipment.py validation, saving, audit log, queries
   routes/dashboard.py   dashboard page
   routes/equipment.py   inventory, register, edit and delete pages
+  routes/audit.py       audit log page
   templates/            Jinja HTML templates
   static/               CSS and JavaScript
 tests/                  pytest suite
