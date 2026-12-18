@@ -3,14 +3,21 @@
 import pytest
 
 from app import create_app
+from app.auth import create_admin
 from app.config import TestConfig
 from app.extensions import db
+
+# Test-only credentials for the in-memory database (never used elsewhere).
+TEST_ADMIN_USERNAME = "test-admin"
+TEST_ADMIN_PASSWORD = "correct-horse-battery-staple"
 
 
 @pytest.fixture
 def app():
-    """A fresh app with an empty in-memory database for every test."""
+    """A fresh app with an empty in-memory database and one administrator."""
     app = create_app(TestConfig)
+    with app.app_context():
+        create_admin(TEST_ADMIN_USERNAME, TEST_ADMIN_PASSWORD)
     yield app
     with app.app_context():
         db.session.remove()
@@ -18,8 +25,20 @@ def app():
 
 
 @pytest.fixture
-def client(app):
+def anon_client(app):
+    """A browser that is not signed in."""
     return app.test_client()
+
+
+@pytest.fixture
+def client(app):
+    """A browser signed in as the test administrator."""
+    client = app.test_client()
+    response = client.post(
+        "/login", data={"username": TEST_ADMIN_USERNAME, "password": TEST_ADMIN_PASSWORD}
+    )
+    assert response.status_code == 302, "test login failed"
+    return client
 
 
 @pytest.fixture

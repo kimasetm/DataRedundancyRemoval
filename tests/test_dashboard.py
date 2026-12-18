@@ -144,27 +144,44 @@ def test_user_input_is_escaped(client, valid_asset):
     assert "&lt;script&gt;" in html
 
 
-def test_post_without_csrf_token_is_rejected(valid_asset):
+def csrf_client():
+    """An app with CSRF protection switched on, plus a client and admin."""
     from app import create_app
+    from app.auth import create_admin
 
     class CsrfTestConfig(TestConfig):
         CSRF_ENABLED = True
 
-    client = create_app(CsrfTestConfig).test_client()
-    response = register(client, valid_asset)
+    app = create_app(CsrfTestConfig)
+    with app.app_context():
+        create_admin("csrf-admin", "a-long-test-password-123")
+    return app.test_client()
+
+
+def form_token(html):
+    return re.search(r'name="csrf_token" value="([^"]+)"', html).group(1)
+
+
+def test_post_without_csrf_token_is_rejected(valid_asset):
+    client = csrf_client()
+    response = client.post("/login", data={"username": "csrf-admin", "password": "a-long-test-password-123"})
     assert response.status_code == 400
     assert "form session expired" in response.get_data(as_text=True)
 
 
 def test_post_with_csrf_token_is_accepted(valid_asset):
-    from app import create_app
+    client = csrf_client()
+    token = form_token(client.get("/login").get_data(as_text=True))
+    response = client.post(
+        "/login",
+        data={"username": "csrf-admin", "password": "a-long-test-password-123", "csrf_token": token},
+    )
+    assert response.status_code == 302
 
-    class CsrfTestConfig(TestConfig):
-        CSRF_ENABLED = True
+    # Signing in issues a new token; the old one no longer works.
+    stale = register(client, valid_asset, csrf_token=token)
+    assert stale.status_code == 400
 
-    client = create_app(CsrfTestConfig).test_client()
-    html = client.get("/equipment/new").get_data(as_text=True)
-    token = re.search(r'name="csrf_token" value="([^"]+)"', html).group(1)
-
+    token = form_token(client.get("/equipment/new").get_data(as_text=True))
     response = register(client, valid_asset, csrf_token=token)
     assert response.status_code == 302  # redirect to inventory on success

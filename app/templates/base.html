@@ -38,7 +38,20 @@
         {{ nav_link('audit.index', 'Audit Log', 'M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8l-6-6zm2 16H8v-2h8v2zm0-4H8v-2h8v2zm-3-5V3.5L18.5 9H13z') }}
       </nav>
 
-      <div class="sidebar-footer">Data Redundancy Removal System</div>
+      <div class="sidebar-footer">
+        {% set user = current_user() %}
+        {% if user %}
+          <div class="signed-in">
+            <span class="signed-in-label">Signed in as</span>
+            <span class="signed-in-name">{{ user.username }}</span>
+          </div>
+          <form method="post" action="{{ url_for('auth.logout') }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button type="submit" class="btn btn-sidebar">Sign out</button>
+          </form>
+        {% endif %}
+        <div class="sidebar-caption">Data Redundancy Removal System</div>
+      </div>
     </aside>
 
     <div class="sidebar-backdrop" data-sidebar-close></div>
@@ -56,19 +69,7 @@
         <div class="topbar-actions">{% block actions %}{% endblock %}</div>
       </header>
 
-      {% with messages = get_flashed_messages(with_categories=true) %}
-        {% if messages %}
-          <div class="notifications">
-            {% for category, message in messages %}
-              <div class="alert alert-{{ category }}" role="{{ 'alert' if category == 'error' else 'status' }}">
-                <span class="alert-icon" aria-hidden="true">{{ {'success': '✓', 'info': 'i'}.get(category, '!') }}</span>
-                <span class="alert-text">{{ message }}</span>
-                <button type="button" class="alert-close" aria-label="Dismiss notification" data-dismiss>&times;</button>
-              </div>
-            {% endfor %}
-          </div>
-        {% endif %}
-      {% endwith %}
+      {% include "partials/flashes.html" %}
 
       <main class="content">
         {% block content %}{% endblock %}

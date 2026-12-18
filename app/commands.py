@@ -1,9 +1,15 @@
-"""Command-line tools for the database.
+"""Command-line tools for the database and administrator accounts.
 
 Run them from the project folder with the virtual environment active:
 
-    flask --app run seed-demo      add fictional sample equipment
-    flask --app run remove-demo    delete the sample equipment again
+    flask --app run init-db                create missing tables (safe to repeat)
+    flask --app run create-admin           create an administrator (asks for a password)
+    flask --app run reset-admin-password   set a new password for an administrator
+    flask --app run seed-demo              add fictional sample equipment
+    flask --app run remove-demo            delete the sample equipment again
+
+They use DATABASE_URL, so the same commands work on SQLite and on Neon.
+Passwords are typed at a hidden prompt and never appear in the shell history.
 """
 
 from datetime import date
@@ -37,6 +43,45 @@ DEMO_PENDING = {"DEMO-PRJ-0001"}
 
 
 def register_commands(app):
+    @app.cli.command("init-db")
+    def init_db():
+        """Create missing tables. Never drops tables or deletes data."""
+        from .database import describe_database, init_database
+
+        summary = init_database(app)
+        click.echo(f"Database: {describe_database(app.config['SQLALCHEMY_DATABASE_URI'])}")
+        click.echo("Tables: " + ", ".join(summary["tables"]))
+
+    @app.cli.command("create-admin")
+    @click.option("--username", prompt="Administrator username")
+    @click.password_option(prompt="Password (at least 12 characters)")
+    def create_admin_command(username, password):
+        """Create an administrator account."""
+        from .auth import create_admin
+
+        try:
+            user = create_admin(username, password)
+        except ValueError as error:
+            raise click.ClickException(str(error)) from error
+        click.echo(f"Administrator '{user.username}' created.")
+
+    @app.cli.command("reset-admin-password")
+    @click.option("--username", prompt="Administrator username")
+    @click.password_option(prompt="New password (at least 12 characters)")
+    def reset_admin_password(username, password):
+        """Set a new password and sign out that administrator everywhere."""
+        from .auth import normalize_username, set_password
+        from .models import AdminUser
+
+        user = AdminUser.query.filter_by(username=normalize_username(username)).first()
+        if user is None:
+            raise click.ClickException(f"No administrator named '{username}'.")
+        try:
+            set_password(user, password)
+        except ValueError as error:
+            raise click.ClickException(str(error)) from error
+        click.echo(f"Password for '{user.username}' updated. Existing sessions were signed out.")
+
     @app.cli.command("seed-demo")
     def seed_demo():
         """Add fictional sample equipment (skips rows that already exist)."""

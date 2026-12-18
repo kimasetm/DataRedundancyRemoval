@@ -22,6 +22,9 @@ Removal System).
 - Inventory search across all text fields, with department and status
   filters and sorting
 - Transactions with rollback and clear error messages if the database fails
+- Administrator sign-in with hashed passwords, secure sessions, lockout after
+  repeated failures, and CSRF protection on every form
+- Ready for Render (Gunicorn) and Neon PostgreSQL, with a `/health` endpoint
 - Responsive layout for desktop and mobile
 
 ## Tech stack
@@ -39,8 +42,14 @@ copy .env.example .env      # optional: set SECRET_KEY
 python run.py
 ```
 
-Open http://127.0.0.1:5000. The SQLite database is created automatically at
-`instance/assets.db` (not committed to git).
+Create your administrator account once. The password prompt is hidden:
+
+```powershell
+flask --app run create-admin
+```
+
+Open http://127.0.0.1:5000 and sign in. The SQLite database is created
+automatically at `instance/assets.db`, which is not committed to git.
 
 ### Demo data
 
@@ -98,9 +107,38 @@ decision is written to the audit log (`/audit-log/`).
 | `audit_log` | One row per detection decision: duplicate blocked, conflict blocked, rejected after review, confirmed as different equipment, repeated submission ignored. Rows are only ever added. |
 | `submission_tokens` | One-time form tokens (`UNIQUE`) that stop the same form from being saved twice. |
 
-Set `DATABASE_URL` to use PostgreSQL instead of SQLite. `postgres://` URLs
-are converted automatically. The PostgreSQL driver is added in the
-deployment feature.
+| `admin_users` | Administrators: username, salted scrypt password hash, lockout counters and session version. |
+
+Set `DATABASE_URL` to use PostgreSQL (Neon) instead of SQLite. Neon's
+`postgresql://` URL is used as-is through the psycopg 3 driver.
+
+## Deployment
+
+See **[docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)** for step-by-step instructions
+covering Neon, Render, environment variables, deploying, and checking that
+data persists.
+
+| File | Purpose |
+|---|---|
+| `wsgi.py` | Production entry point |
+| `gunicorn.conf.py` | Gunicorn settings; creates missing tables once before the workers start |
+| `render.yaml` | Optional Render Blueprint (free plan, no secrets) |
+| `.python-version` | Python 3.14 for Render |
+| `.env.example` | Placeholder settings. Copy it to `.env`, which is never committed |
+
+## Security
+
+- Every page except `/login` and `/health` requires an administrator to be
+  signed in.
+- Passwords are stored as salted scrypt hashes. Five wrong passwords lock the
+  account for 15 minutes.
+- Session cookies are signed, HttpOnly, SameSite=Lax, Secure on HTTPS, and
+  expire after 8 hours. Signing in starts a new session, and changing a
+  password signs out that user's existing sessions.
+- Every form carries a CSRF token. Pages send security headers (CSP, HSTS,
+  X-Frame-Options and others).
+- In production the app refuses to start without a strong `SECRET_KEY` and a
+  PostgreSQL `DATABASE_URL`.
 
 ## Run tests
 
@@ -108,15 +146,22 @@ deployment feature.
 python -m pytest
 ```
 
+The PostgreSQL tests in `tests/test_postgres.py` are skipped unless
+`TEST_DATABASE_URL` points to a separate test database. See
+[docs/DEPLOYMENT.md](docs/DEPLOYMENT.md#optional-run-the-postgresql-tests).
+
 ## Project structure
 
 ```
 app/
-  __init__.py           application factory, CSRF protection, error pages
-  config.py             settings (DATABASE_URL, SECRET_KEY)
+  __init__.py           application factory, health check, error pages
+  config.py             development / production / test settings
+  auth.py               administrator login, logout, sessions, passwords
+  security.py           CSRF protection and security headers
+  database.py           safe initialization, schema check, health check
   extensions.py         SQLAlchemy instance with portable constraint names
   models.py             Equipment and DuplicateAttempt tables
-  commands.py           seed-demo / remove-demo CLI commands
+  commands.py           init-db, create-admin, reset-admin-password, demo data
   services/detection.py duplicate-detection algorithm (classification)
   services/equipment.py validation, saving, audit log, queries
   routes/dashboard.py   dashboard page
@@ -125,5 +170,7 @@ app/
   templates/            Jinja HTML templates
   static/               CSS and JavaScript
 tests/                  pytest suite
-run.py                  local entry point
+run.py                  local entry point (development server)
+wsgi.py                 production entry point (Gunicorn)
+docs/DEPLOYMENT.md      Neon + Render deployment guide
 ```

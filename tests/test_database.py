@@ -95,8 +95,9 @@ def test_defaults_and_timestamps(ctx):
 @pytest.mark.parametrize(
     "url, expected",
     [
-        ("postgres://u:p@host/db", "postgresql://u:p@host/db"),
-        ("postgresql://u:p@host/db", "postgresql://u:p@host/db"),
+        ("postgres://u:p@host/db", "postgresql+psycopg://u:p@host/db"),
+        ("postgresql://u:p@host/db?sslmode=require", "postgresql+psycopg://u:p@host/db?sslmode=require"),
+        (" postgresql://u:p@host/db ", "postgresql+psycopg://u:p@host/db"),
         ("sqlite:///local.db", "sqlite:///local.db"),
         ("", None),
         (None, None),
