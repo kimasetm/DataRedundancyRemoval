@@ -391,3 +391,71 @@ def test_existing_spelling_is_reused(client, lt_1001):
     )
     saved = Equipment.query.filter_by(asset_id="LT-1002").one()
     assert (saved.manufacturer, saved.model, saved.department) == ("Dell", "Latitude 5440", "Finance")
+
+
+# ---------------------------------------------------------------------------
+# Regression tests for bugs found in the final review
+# ---------------------------------------------------------------------------
+
+def test_repeated_reject_is_counted_once(client, lt_1001):
+    token = new_token()
+    register(client, LT_1002, token=token, action="reject")
+    response = register(client, LT_1002, token=token, action="reject", follow_redirects=True)
+
+    assert "already submitted, so it was not recorded again" in html_of(response)
+    assert audit_events() == [AuditLog.REVIEW_REJECTED, AuditLog.RESUBMISSION_IGNORED]
+    assert stat(html_of(client.get("/")), "duplicates_prevented") == 1
+
+
+def test_reject_without_a_possible_duplicate_is_not_counted(client, ctx):
+    """A hand-made "reject" request for a unique record must not inflate stats."""
+    response = register(client, LT_1001, action="reject")
+    assert response.status_code == 200
+    assert "Nothing to reject" in html_of(response)
+    assert AuditLog.query.count() == 0
+    assert Equipment.query.count() == 0
+
+
+def test_reject_reports_the_real_category_for_a_duplicate(client, lt_1001):
+    response = register(client, LT_1001, action="reject")
+    assert response.status_code == 409
+    assert "Duplicate data:" in html_of(response)
+    assert audit_events() == [AuditLog.DUPLICATE_BLOCKED]
+
+
+def test_rejected_entry_lists_the_matched_record(client, lt_1001):
+    register(client, LT_1002, action="reject")
+    entry = AuditLog.query.one()
+    assert entry.event == AuditLog.REVIEW_REJECTED
+    assert entry.matched_asset_ids == "LT-1001"
+
+
+def test_edit_can_correct_its_own_capitalization(client, ctx):
+    item = Equipment(
+        asset_id="LT-3000", equipment_name="laptop", manufacturer="dell", model="latitude 5440",
+        serial_number="SN3000", department="finance", registration_date=date(2026, 1, 1),
+    )
+    db.session.add(item)
+    db.session.commit()
+
+    form = dict(LT_1001, asset_id="LT-3000", serial_number="SN3000", status="verified")
+    response = client.post(f"/equipment/{item.id}/edit", data=form)
+    assert response.status_code == 302
+
+    db.session.expire_all()
+    saved = db.session.get(Equipment, item.id)
+    assert (saved.manufacturer, saved.model, saved.department) == ("Dell", "Latitude 5440", "Finance")
+
+
+def test_find_similar_returns_full_records_best_first(lt_1001):
+    other = Equipment(
+        asset_id="LT-1004", equipment_name="Notebook", manufacturer="Dell", model="Latitude 5440",
+        serial_number="SN004", department="Sales", registration_date=date(2026, 1, 1),
+    )
+    db.session.add(other)
+    db.session.commit()
+
+    matches = detection.find_similar(cleaned(LT_1002))
+    assert [m.equipment.asset_id for m in matches] == ["LT-1001", "LT-1004"]
+    assert matches[0].score > matches[1].score
+    assert matches[0].equipment.serial_number == "SN001"

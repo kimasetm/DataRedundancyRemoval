@@ -4,12 +4,14 @@
  * 2. Dismissible notifications
  * 3. Inventory filter dropdowns
  * 4. Equipment form validation (the server validates again)
+ * 5. Double-submit guard for every POST form
  */
 document.addEventListener("DOMContentLoaded", function () {
   setUpSidebar();
   setUpNotifications();
   setUpFilters();
   setUpFormValidation();
+  setUpSubmitGuard(); // after validation, so it sees a cancelled submit
 });
 
 /* ---------- 1. Mobile sidebar ---------- */
@@ -105,46 +107,53 @@ function setUpFormValidation() {
   });
 
   form.addEventListener("submit", function (event) {
-    // Block a second submit (e.g. a double click) while the first is in flight.
-    // The server also rejects repeated submissions using a one-time token.
-    if (form.dataset.submitting === "true") {
-      event.preventDefault();
-      return;
-    }
-
     // Some buttons (e.g. "Same equipment: don't register") skip validation.
     var skipValidation = event.submitter && event.submitter.hasAttribute("data-skip-validation");
-    var firstInvalid = null;
+    if (skipValidation) return;
 
-    if (!skipValidation) {
-      inputs.forEach(function (input) {
-        var message = validate(input);
-        showError(input, message);
-        if (message && !firstInvalid) firstInvalid = input;
-      });
-    }
+    var firstInvalid = null;
+    inputs.forEach(function (input) {
+      var message = validate(input);
+      showError(input, message);
+      if (message && !firstInvalid) firstInvalid = input;
+    });
 
     if (firstInvalid) {
       event.preventDefault();
       firstInvalid.focus();
-      return;
     }
+  });
+}
 
-    // Buttons are only styled as busy, not disabled: a disabled button would
-    // not send its name/value (e.g. action=confirm) to the server.
-    form.dataset.submitting = "true";
-    form.querySelectorAll("button[type=submit]").forEach(function (button) {
-      button.setAttribute("aria-disabled", "true");
-      button.classList.add("is-busy");
+/* ---------- 5. Double-submit guard (every POST form) ---------- */
+// A double click must not send the same form twice (e.g. two deletes).
+// The server also rejects repeated registrations with a one-time token.
+function setUpSubmitGuard() {
+  document.querySelectorAll('form[method="post"]').forEach(function (form) {
+    form.addEventListener("submit", function (event) {
+      if (event.defaultPrevented) return; // validation stopped this submit
+      if (form.dataset.submitting === "true") {
+        event.preventDefault();
+        return;
+      }
+      // Buttons are only styled as busy, not disabled: a disabled button
+      // would not send its name/value (e.g. action=confirm) to the server.
+      form.dataset.submitting = "true";
+      form.querySelectorAll("button[type=submit]").forEach(function (button) {
+        button.setAttribute("aria-disabled", "true");
+        button.classList.add("is-busy");
+      });
     });
   });
 
-  // Reset if the browser restores this page from its back/forward cache.
+  // Reset if the browser restores the page from its back/forward cache.
   window.addEventListener("pageshow", function () {
-    form.dataset.submitting = "false";
-    form.querySelectorAll("button[type=submit]").forEach(function (button) {
-      button.removeAttribute("aria-disabled");
-      button.classList.remove("is-busy");
+    document.querySelectorAll('form[method="post"]').forEach(function (form) {
+      form.dataset.submitting = "false";
+      form.querySelectorAll("button[type=submit]").forEach(function (button) {
+        button.removeAttribute("aria-disabled");
+        button.classList.remove("is-busy");
+      });
     });
   });
 }
