@@ -1,0 +1,66 @@
+{% extends "base.html" %}
+
+{% block title %}Audit Log{% endblock %}
+{% block heading %}Audit Log{% endblock %}
+{% block subheading %}Every duplicate-detection decision, newest first{% endblock %}
+
+{% block content %}
+  <section class="activity-grid" aria-label="Detection totals">
+    {% for event, label in events.items() %}
+      <a class="activity-tile {% if selected_event == event %}active{% endif %}"
+         href="{{ url_for('audit.index', event=event) }}">
+        <span class="activity-count">{{ activity[event] }}</span>
+        <span class="event-badge event-{{ event }}">{{ label }}</span>
+      </a>
+    {% endfor %}
+  </section>
+
+  <section class="card">
+    <div class="card-header">
+      <h2 class="card-title">
+        {% if selected_event %}{{ events[selected_event] }}{% else %}All entries{% endif %}
+      </h2>
+      {% if selected_event %}
+        <a href="{{ url_for('audit.index') }}" class="link">Show all entries</a>
+      {% endif %}
+    </div>
+
+    {% if entries %}
+      <div class="table-wrap">
+        <table class="table">
+          <thead>
+            <tr>
+              <th scope="col">Time (UTC)</th>
+              <th scope="col">Decision</th>
+              <th scope="col">Action</th>
+              <th scope="col">Asset ID</th>
+              <th scope="col">Serial Number</th>
+              <th scope="col">Equipment</th>
+              <th scope="col">Matched</th>
+              <th scope="col">Details</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for entry in entries %}
+              <tr>
+                <td data-label="Time (UTC)" class="nowrap">{{ entry.created_at.strftime('%Y-%m-%d %H:%M:%S') }}</td>
+                <td data-label="Decision"><span class="event-badge event-{{ entry.event }}">{{ entry.event_label }}</span></td>
+                <td data-label="Action">{{ entry.action|capitalize }}</td>
+                <td data-label="Asset ID" class="mono">{{ entry.asset_id or '–' }}</td>
+                <td data-label="Serial Number" class="mono">{{ entry.serial_number or '–' }}</td>
+                <td data-label="Equipment">{{ entry.manufacturer }} {{ entry.model }}</td>
+                <td data-label="Matched" class="mono">{{ entry.matched_asset_ids or '–' }}</td>
+                <td data-label="Details" class="details-cell">{{ entry.details }}</td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% else %}
+      <div class="empty-state">
+        <p class="empty-title">No audit entries yet</p>
+        <p class="empty-text">Blocked duplicates, conflicts and review decisions will be recorded here.</p>
+      </div>
+    {% endif %}
+  </section>
+{% endblock %}

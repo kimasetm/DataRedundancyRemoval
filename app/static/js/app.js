@@ -105,13 +105,24 @@ function setUpFormValidation() {
   });
 
   form.addEventListener("submit", function (event) {
+    // Block a second submit (e.g. a double click) while the first is in flight.
+    // The server also rejects repeated submissions using a one-time token.
+    if (form.dataset.submitting === "true") {
+      event.preventDefault();
+      return;
+    }
+
+    // Some buttons (e.g. "Same equipment: don't register") skip validation.
+    var skipValidation = event.submitter && event.submitter.hasAttribute("data-skip-validation");
     var firstInvalid = null;
 
-    inputs.forEach(function (input) {
-      var message = validate(input);
-      showError(input, message);
-      if (message && !firstInvalid) firstInvalid = input;
-    });
+    if (!skipValidation) {
+      inputs.forEach(function (input) {
+        var message = validate(input);
+        showError(input, message);
+        if (message && !firstInvalid) firstInvalid = input;
+      });
+    }
 
     if (firstInvalid) {
       event.preventDefault();
@@ -119,12 +130,21 @@ function setUpFormValidation() {
       return;
     }
 
-    // Prevent double submission while the request is in flight.
-    form.querySelector("button[type=submit]").disabled = true;
+    // Buttons are only styled as busy, not disabled: a disabled button would
+    // not send its name/value (e.g. action=confirm) to the server.
+    form.dataset.submitting = "true";
+    form.querySelectorAll("button[type=submit]").forEach(function (button) {
+      button.setAttribute("aria-disabled", "true");
+      button.classList.add("is-busy");
+    });
   });
 
-  // Re-enable the button if the browser restores this page from its back/forward cache.
+  // Reset if the browser restores this page from its back/forward cache.
   window.addEventListener("pageshow", function () {
-    form.querySelector("button[type=submit]").disabled = false;
+    form.dataset.submitting = "false";
+    form.querySelectorAll("button[type=submit]").forEach(function (button) {
+      button.removeAttribute("aria-disabled");
+      button.classList.remove("is-busy");
+    });
   });
 }

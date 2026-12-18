@@ -34,6 +34,8 @@
         <p class="nav-heading">Equipment</p>
         {{ nav_link('equipment.register', 'Register Equipment', 'M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z') }}
         {{ nav_link('equipment.inventory', 'Inventory', 'M4 6h16v2H4V6zm0 5h16v2H4v-2zm0 5h16v2H4v-2z', also=('equipment.edit', 'equipment.delete')) }}
+        <p class="nav-heading">Data Quality</p>
+        {{ nav_link('audit.index', 'Audit Log', 'M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8l-6-6zm2 16H8v-2h8v2zm0-4H8v-2h8v2zm-3-5V3.5L18.5 9H13z') }}
       </nav>
 
       <div class="sidebar-footer">Data Redundancy Removal System</div>
@@ -59,7 +61,7 @@
           <div class="notifications">
             {% for category, message in messages %}
               <div class="alert alert-{{ category }}" role="{{ 'alert' if category == 'error' else 'status' }}">
-                <span class="alert-icon" aria-hidden="true">{{ '✓' if category == 'success' else '!' }}</span>
+                <span class="alert-icon" aria-hidden="true">{{ {'success': '✓', 'info': 'i'}.get(category, '!') }}</span>
                 <span class="alert-text">{{ message }}</span>
                 <button type="button" class="alert-close" aria-label="Dismiss notification" data-dismiss>&times;</button>
               </div>

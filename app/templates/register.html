@@ -2,9 +2,11 @@
 
 {% block title %}Register Equipment{% endblock %}
 {% block heading %}Register Equipment{% endblock %}
-{% block subheading %}Asset IDs and serial numbers are checked for duplicates before saving{% endblock %}
+{% block subheading %}Every record is checked for duplicates, conflicts and similar equipment before saving{% endblock %}
 
 {% block content %}
+  {% set reviewing = classification and classification.category == 'possible_duplicate' %}
+
   <section class="card form-card">
     <div class="card-header">
       <h2 class="card-title">Equipment Details</h2>
@@ -13,12 +15,39 @@
 
     <form method="post" action="{{ url_for('equipment.register') }}" class="form" novalidate data-validate>
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      {# One-time token: stops the same form from being saved twice. #}
+      <input type="hidden" name="submission_token" value="{{ form.submission_token }}">
+
+      {% if classification and classification.category != 'invalid' %}
+        {% include "partials/classification.html" %}
+      {% endif %}
+
       {% set show_status = false %}
       {% include "partials/equipment_fields.html" %}
 
+      {% if reviewing %}
+        <input type="hidden" name="reviewed_ids" value="{{ classification.matched_ids|join(',') }}">
+        <div class="review-box">
+          <label class="checkbox">
+            <input type="checkbox" name="confirm_different" value="yes">
+            <span>I checked the similar equipment above. This is a <strong>different physical device</strong>
+              with its own serial number <span class="mono">{{ form.serial_number }}</span>.</span>
+          </label>
+        </div>
+      {% endif %}
+
       <div class="form-actions">
         <a href="{{ url_for('equipment.inventory') }}" class="btn btn-secondary">Cancel</a>
-        <button type="submit" class="btn btn-primary">Register Equipment</button>
+        {% if reviewing %}
+          <button type="submit" name="action" value="reject" class="btn btn-danger-outline" data-skip-validation>
+            Same equipment: don't register
+          </button>
+          <button type="submit" name="action" value="confirm" class="btn btn-primary">
+            Confirm and register
+          </button>
+        {% else %}
+          <button type="submit" name="action" value="register" class="btn btn-primary">Register Equipment</button>
+        {% endif %}
       </div>
     </form>
   </section>

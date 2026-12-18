@@ -14,11 +14,11 @@
       <p class="stat-value" data-stat="total_assets">{{ stats.total_assets }}</p>
       <p class="stat-note">All equipment in the inventory</p>
     </a>
-    <div class="stat-card stat-danger">
+    <a class="stat-card stat-danger" href="{{ url_for('audit.index') }}">
       <p class="stat-label">Duplicate Attempts Prevented</p>
       <p class="stat-value" data-stat="duplicates_prevented">{{ stats.duplicates_prevented }}</p>
-      <p class="stat-note">Blocked duplicate registrations and edits</p>
-    </div>
+      <p class="stat-note">Duplicates, conflicts and rejected matches</p>
+    </a>
     <a class="stat-card stat-success" href="{{ url_for('equipment.inventory', status='verified') }}">
       <p class="stat-label">Verified Unique Assets</p>
       <p class="stat-value" data-stat="verified_assets">{{ stats.verified_assets }}</p>
@@ -74,6 +74,24 @@
       {% endif %}
     </section>
 
+    <div class="side-column">
+    <section class="card">
+      <div class="card-header">
+        <h2 class="card-title">Duplicate Detection</h2>
+        <a href="{{ url_for('audit.index') }}" class="link">Audit log →</a>
+      </div>
+      <ul class="breakdown">
+        {% for event, label in events.items() %}
+          <li>
+            <a href="{{ url_for('audit.index', event=event) }}" class="breakdown-row">
+              <span class="breakdown-name">{{ label }}</span>
+              <span class="breakdown-count" data-activity="{{ event }}">{{ activity[event] }}</span>
+            </a>
+          </li>
+        {% endfor %}
+      </ul>
+    </section>
+
     <section class="card">
       <div class="card-header">
         <h2 class="card-title">Equipment by Department</h2>
@@ -95,5 +113,6 @@
         <p class="empty-text breakdown-empty">Department totals appear once equipment is registered.</p>
       {% endif %}
     </section>
+    </div>
   </div>
 {% endblock %}
