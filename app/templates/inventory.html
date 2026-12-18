@@ -1,0 +1,61 @@
+{% extends "base.html" %}
+
+{% block title %}Inventory{% endblock %}
+{% block heading %}Equipment Inventory{% endblock %}
+{% block subheading %}{{ assets|length }} registered asset{{ '' if assets|length == 1 else 's' }}{% endblock %}
+{% block actions %}
+  <a href="{{ url_for('main.register') }}" class="btn btn-primary">+ Register Equipment</a>
+{% endblock %}
+
+{% block content %}
+  <section class="card">
+    <div class="card-header">
+      <h2 class="card-title">All Equipment</h2>
+      <div class="search">
+        <label for="inventory-search" class="visually-hidden">Search inventory</label>
+        <input id="inventory-search" type="search" placeholder="Search by ID, name, serial, department…"
+               autocomplete="off" data-table-search="inventory-table" {% if not assets %}disabled{% endif %}>
+      </div>
+    </div>
+
+    {% if assets %}
+      <div class="table-wrap">
+        <table class="table" id="inventory-table">
+          <thead>
+            <tr>
+              <th scope="col">Asset ID</th>
+              <th scope="col">Equipment</th>
+              <th scope="col">Manufacturer</th>
+              <th scope="col">Model</th>
+              <th scope="col">Serial Number</th>
+              <th scope="col">Department</th>
+              <th scope="col">Registered</th>
+              <th scope="col">Status</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for asset in assets %}
+              <tr>
+                <td data-label="Asset ID" class="mono">{{ asset.asset_id }}</td>
+                <td data-label="Equipment">{{ asset.equipment_name }}</td>
+                <td data-label="Manufacturer">{{ asset.manufacturer }}</td>
+                <td data-label="Model">{{ asset.model }}</td>
+                <td data-label="Serial Number" class="mono">{{ asset.serial_number }}</td>
+                <td data-label="Department">{{ asset.department }}</td>
+                <td data-label="Registered">{{ asset.registration_date.isoformat() }}</td>
+                <td data-label="Status">{% include "partials/status_badge.html" %}</td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      <p class="no-results" id="inventory-table-empty" hidden>No equipment matches your search.</p>
+    {% else %}
+      <div class="empty-state">
+        <p class="empty-title">The inventory is empty</p>
+        <p class="empty-text">Registered equipment will appear here.</p>
+        <a href="{{ url_for('main.register') }}" class="btn btn-primary">Register Equipment</a>
+      </div>
+    {% endif %}
+  </section>
+{% endblock %}

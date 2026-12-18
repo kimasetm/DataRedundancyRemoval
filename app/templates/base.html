@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>{% block title %}Dashboard{% endblock %} · AssetGuard IT</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+  {# Reusable sidebar link. "icon" is an SVG path. #}
+  {% macro nav_link(endpoint, label, icon) %}
+    <a href="{{ url_for(endpoint) }}"
+       class="nav-link {% if request.endpoint == endpoint %}active{% endif %}"
+       {% if request.endpoint == endpoint %}aria-current="page"{% endif %}>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="{{ icon }}"/></svg>
+      <span>{{ label }}</span>
+    </a>
+  {% endmacro %}
+
+  <div class="layout">
+    <aside class="sidebar" id="sidebar">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">AG</div>
+        <div>
+          <div class="brand-name">AssetGuard IT</div>
+          <div class="brand-tag">Asset Management</div>
+        </div>
+      </div>
+
+      <nav class="nav" aria-label="Main navigation">
+        <p class="nav-heading">Overview</p>
+        {{ nav_link('main.dashboard', 'Dashboard', 'M3 13h8V3H3v10zm0 8h8v-6H3v6zm10 0h8V11h-8v10zm0-18v6h8V3h-8z') }}
+        <p class="nav-heading">Equipment</p>
+        {{ nav_link('main.register', 'Register Equipment', 'M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z') }}
+        {{ nav_link('main.inventory', 'Inventory', 'M4 6h16v2H4V6zm0 5h16v2H4v-2zm0 5h16v2H4v-2z') }}
+      </nav>
+
+      <div class="sidebar-footer">Data Redundancy Removal System</div>
+    </aside>
+
+    <div class="sidebar-backdrop" data-sidebar-close></div>
+
+    <div class="main">
+      <header class="topbar">
+        <button class="menu-button" type="button" aria-label="Open navigation"
+                aria-controls="sidebar" aria-expanded="false" data-sidebar-toggle>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18v2H3V6zm0 5h18v2H3v-2zm0 5h18v2H3v-2z"/></svg>
+        </button>
+        <div>
+          <h1 class="page-title">{% block heading %}Dashboard{% endblock %}</h1>
+          <p class="page-subtitle">{% block subheading %}{% endblock %}</p>
+        </div>
+        <div class="topbar-actions">{% block actions %}{% endblock %}</div>
+      </header>
+
+      {% with messages = get_flashed_messages(with_categories=true) %}
+        {% if messages %}
+          <div class="notifications">
+            {% for category, message in messages %}
+              <div class="alert alert-{{ category }}" role="{{ 'alert' if category == 'error' else 'status' }}">
+                <span class="alert-icon" aria-hidden="true">{{ '✓' if category == 'success' else '!' }}</span>
+                <span class="alert-text">{{ message }}</span>
+                <button type="button" class="alert-close" aria-label="Dismiss notification" data-dismiss>&times;</button>
+              </div>
+            {% endfor %}
+          </div>
+        {% endif %}
+      {% endwith %}
+
+      <main class="content">
+        {% block content %}{% endblock %}
+      </main>
+    </div>
+  </div>
+
+  <script src="{{ url_for('static', filename='js/app.js') }}"></script>
+</body>
+</html>
