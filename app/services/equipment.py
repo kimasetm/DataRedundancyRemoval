@@ -109,21 +109,20 @@ def clean_form(form, include_status=False):
 CANONICAL_FIELDS = ("equipment_name", "manufacturer", "model", "department")
 
 
-def use_existing_spelling(data):
+def use_existing_spelling(data, exclude_id=None):
     """Reuse the spelling already stored for the same value.
 
     If "Dell" is already in the database, "dell" or "DELL" is saved as
     "Dell". This keeps one spelling per value, so filters and reports do
-    not split "Sales" and "sales" into two groups.
+    not split "Sales" and "sales" into two groups. exclude_id skips the
+    record being edited, so an edit can still correct its own spelling.
     """
     for name in CANONICAL_FIELDS:
         column = getattr(Equipment, name)
-        existing = (
-            db.session.query(column)
-            .filter(func.lower(column) == data[name].lower())
-            .order_by(Equipment.id)
-            .first()
-        )
+        query = db.session.query(column).filter(func.lower(column) == data[name].lower())
+        if exclude_id is not None:
+            query = query.filter(Equipment.id != exclude_id)
+        existing = query.order_by(Equipment.id).first()
         if existing:
             data[name] = existing[0]
     return data
@@ -133,13 +132,9 @@ def use_existing_spelling(data):
 # Audit log
 # ---------------------------------------------------------------------------
 
-def record_audit(event, action, data, classification=None, details=""):
-    """Add a row to the audit log in its own transaction.
-
-    Called after the main transaction was committed or rolled back, so a
-    logging failure can never undo or hide the real result.
-    """
-    entry = AuditLog(
+def audit_entry(event, action, data, classification=None, details=""):
+    """Build (but do not save) an audit log row."""
+    return AuditLog(
         event=event,
         action=action,
         asset_id=data.get("asset_id", "")[:50],
@@ -150,7 +145,15 @@ def record_audit(event, action, data, classification=None, details=""):
         matched_asset_ids=(classification.matched_asset_ids if classification else "")[:255],
         details=(details or (classification.message if classification else ""))[:500],
     )
-    db.session.add(entry)
+
+
+def record_audit(event, action, data, classification=None, details=""):
+    """Add a row to the audit log in its own transaction.
+
+    Called after the main transaction was committed or rolled back, so a
+    logging failure can never undo or hide the real result.
+    """
+    db.session.add(audit_entry(event, action, data, classification, details))
     try:
         db.session.commit()
     except SQLAlchemyError:
@@ -214,8 +217,7 @@ def register_equipment(data, errors, token, reviewed_ids=(), confirmed=False):
     with ids in reviewed_ids and confirmed this is a different device.
     """
     if token_already_used(token):
-        record_audit(AuditLog.RESUBMISSION_IGNORED, "register", data,
-                     details="The same registration form was submitted more than once.")
+        _resubmission(data, "The same registration form was submitted more than once.")
         return RegistrationResult(
             detection.Classification(detection.DUPLICATE, "This form was already submitted."),
             resubmitted=True,
@@ -248,8 +250,7 @@ def register_equipment(data, errors, token, reviewed_ids=(), confirmed=False):
         # the same identifiers a moment ago. Never retry or override it.
         db.session.rollback()
         if token_already_used(token):
-            record_audit(AuditLog.RESUBMISSION_IGNORED, "register", data,
-                         details="Two identical submissions arrived at the same time.")
+            _resubmission(data, "Two identical submissions arrived at the same time.")
             return RegistrationResult(
                 detection.Classification(detection.DUPLICATE, "This form was already submitted."),
                 resubmitted=True,
@@ -270,19 +271,53 @@ def register_equipment(data, errors, token, reviewed_ids=(), confirmed=False):
     return RegistrationResult(result, equipment=item)
 
 
-def reject_possible_duplicate(data, reviewed_ids):
-    """The user decided the incoming record IS the same as a similar record.
+@dataclass
+class RejectionResult:
+    classification: detection.Classification
+    rejected: bool = False      # logged as "rejected after review"
+    resubmitted: bool = False   # this form was already processed earlier
 
-    Nothing is saved; the decision is logged as a prevented duplicate.
+
+def _resubmission(data, details):
+    record_audit(AuditLog.RESUBMISSION_IGNORED, "register", data, details=details)
+
+
+def reject_possible_duplicate(data, errors, token):
+    """The reviewer decided the incoming record IS the same as a similar one.
+
+    The server checks again that the record really is a possible duplicate
+    (so a repeated or hand-made request cannot inflate the statistics), then
+    logs the decision and uses up the form's one-time token in a single
+    transaction. Nothing is added to the equipment table.
     """
-    matched = Equipment.query.filter(Equipment.id.in_(list(reviewed_ids))).all() if reviewed_ids else []
-    classification = detection.Classification(
+    if token_already_used(token):
+        _resubmission(data, "The same review decision was submitted more than once.")
+        return RejectionResult(None, resubmitted=True)
+
+    result = detection.classify(data, errors)
+    if result.category != detection.POSSIBLE_DUPLICATE:
+        # Nothing similar to reject (any more): report the real category.
+        _audit_block(result, "register", data)
+        return RejectionResult(result)
+
+    rejected = detection.Classification(
         detection.DUPLICATE,
         "Marked as the same equipment by the reviewer. It was not registered.",
-        [detection.Match(item) for item in matched],
+        result.matches,
     )
-    record_audit(AuditLog.REVIEW_REJECTED, "register", data, classification)
-    return classification
+    db.session.add(audit_entry(AuditLog.REVIEW_REJECTED, "register", data, rejected))
+    db.session.add(SubmissionToken(token=token, equipment_asset_id=data["asset_id"]))
+    try:
+        db.session.commit()
+    except IntegrityError:
+        db.session.rollback()
+        _resubmission(data, "Two identical review decisions arrived at the same time.")
+        return RejectionResult(None, resubmitted=True)
+    except SQLAlchemyError:
+        db.session.rollback()
+        log.exception("Database error while recording a review decision")
+        raise
+    return RejectionResult(rejected, rejected=True)
 
 
 # ---------------------------------------------------------------------------
@@ -300,7 +335,7 @@ def update_equipment(item, data):
         _audit_block(blocked, "edit", data)
         return blocked, False
 
-    use_existing_spelling(data)
+    use_existing_spelling(data, exclude_id=item.id)
     item.asset_id = data["asset_id"]
     item.equipment_name = data["equipment_name"]
     item.manufacturer = data["manufacturer"]

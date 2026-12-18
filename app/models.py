@@ -122,7 +122,8 @@ class SubmissionToken(db.Model):
     Every registration form carries a random one-time token. It is saved in
     the same transaction as the equipment, and the UNIQUE constraint means a
     second request with the same token (a double click, or two tabs) can
-    never save the equipment twice.
+    never save the equipment twice. A "same equipment" review decision uses
+    up the token the same way, so it is counted only once.
     """
 
     __tablename__ = "submission_tokens"

@@ -3,6 +3,7 @@
 from datetime import date
 
 from flask import Blueprint, abort, flash, redirect, render_template, request, url_for
+from sqlalchemy.exc import SQLAlchemyError
 
 from ..extensions import db
 from ..models import Equipment
@@ -103,14 +104,7 @@ def register():
 
     # The reviewer says the "possible duplicate" IS the same equipment.
     if action == "reject":
-        service.reject_possible_duplicate(form, reviewed_ids)
-        flash(
-            f"Duplicate data: {form['asset_id'] or 'the item'} was not registered because you "
-            "marked it as the same equipment as an existing record. The decision was "
-            "recorded in the audit log.",
-            "info",
-        )
-        return redirect(url_for("equipment.inventory"))
+        return _reject(form, errors, token)
 
     wants_confirm = action == "confirm"
     ticked = request.form.get("confirm_different") == "yes"
@@ -143,6 +137,35 @@ def register():
     return render_form(
         "register.html", form, errors, STATUS_CODES[c.category], classification=c
     )
+
+
+def _reject(form, errors, token):
+    try:
+        outcome = service.reject_possible_duplicate(form, errors, token)
+    except SQLAlchemyError:
+        flash(service.DATABASE_ERROR, "error")
+        return render_form("register.html", form, errors, 500, classification=None)
+
+    if outcome.resubmitted:
+        flash("This decision was already submitted, so it was not recorded again.", "info")
+        return redirect(url_for("equipment.inventory"))
+    if outcome.rejected:
+        flash(
+            f"Duplicate data: {form['asset_id']} was not registered because you marked it "
+            "as the same equipment as an existing record. The decision was recorded in "
+            "the audit log.",
+            "info",
+        )
+        return redirect(url_for("equipment.inventory"))
+
+    # The record is no longer a possible duplicate (e.g. the similar item was
+    # deleted, or the data changed): show its real classification instead.
+    c = outcome.classification
+    if c.category == detection.UNIQUE:
+        flash("Nothing to reject: no similar equipment was found. You can register it.", "info")
+        return render_form("register.html", form, errors, 200, classification=None)
+    flash(f"{c.label}: {c.message}", "error")
+    return render_form("register.html", form, errors, STATUS_CODES[c.category], classification=c)
 
 
 @equipment_bp.route("/<int:equipment_id>/edit", methods=["GET", "POST"])
