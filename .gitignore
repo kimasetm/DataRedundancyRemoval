@@ -221,3 +221,20 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# ---------------------------------------------------------------
+# Project-specific (Data Redundancy Removal System)
+# ---------------------------------------------------------------
+# Local SQLite databases
+*.db
+*.sqlite
+*.sqlite3
+
+# Local secrets: only .env.example is committed
+.env.*
+!.env.example
+
+# Editors and operating systems
+.vscode/
+.DS_Store
+Thumbs.db
