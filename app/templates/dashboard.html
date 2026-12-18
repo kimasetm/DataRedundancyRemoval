@@ -1,0 +1,73 @@
+{% extends "base.html" %}
+
+{% block title %}Dashboard{% endblock %}
+{% block heading %}Dashboard{% endblock %}
+{% block subheading %}Overview of registered IT equipment{% endblock %}
+{% block actions %}
+  <a href="{{ url_for('main.register') }}" class="btn btn-primary">+ Register Equipment</a>
+{% endblock %}
+
+{% block content %}
+  <section class="stats-grid" aria-label="Asset statistics">
+    <article class="stat-card">
+      <p class="stat-label">Total Registered Assets</p>
+      <p class="stat-value" data-stat="total_assets">{{ stats.total_assets }}</p>
+      <p class="stat-note">All equipment in the inventory</p>
+    </article>
+    <article class="stat-card stat-danger">
+      <p class="stat-label">Duplicate Attempts Prevented</p>
+      <p class="stat-value" data-stat="duplicates_prevented">{{ stats.duplicates_prevented }}</p>
+      <p class="stat-note">Blocked duplicate registrations</p>
+    </article>
+    <article class="stat-card stat-success">
+      <p class="stat-label">Verified Unique Assets</p>
+      <p class="stat-value" data-stat="verified_assets">{{ stats.verified_assets }}</p>
+      <p class="stat-note">Passed the uniqueness checks</p>
+    </article>
+    <article class="stat-card stat-warning">
+      <p class="stat-label">Requiring Verification</p>
+      <p class="stat-value" data-stat="pending_assets">{{ stats.pending_assets }}</p>
+      <p class="stat-note">Flagged for manual review</p>
+    </article>
+  </section>
+
+  <section class="card">
+    <div class="card-header">
+      <h2 class="card-title">Recently Registered</h2>
+      <a href="{{ url_for('main.inventory') }}" class="link">View full inventory →</a>
+    </div>
+
+    {% if recent_assets %}
+      <div class="table-wrap">
+        <table class="table">
+          <thead>
+            <tr>
+              <th scope="col">Asset ID</th>
+              <th scope="col">Equipment</th>
+              <th scope="col">Department</th>
+              <th scope="col">Registered</th>
+              <th scope="col">Status</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for asset in recent_assets %}
+              <tr>
+                <td data-label="Asset ID" class="mono">{{ asset.asset_id }}</td>
+                <td data-label="Equipment">{{ asset.equipment_name }}</td>
+                <td data-label="Department">{{ asset.department }}</td>
+                <td data-label="Registered">{{ asset.registration_date.isoformat() }}</td>
+                <td data-label="Status">{% include "partials/status_badge.html" %}</td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% else %}
+      <div class="empty-state">
+        <p class="empty-title">No equipment registered yet</p>
+        <p class="empty-text">Statistics will update as soon as you register your first asset.</p>
+        <a href="{{ url_for('main.register') }}" class="btn btn-primary">Register your first asset</a>
+      </div>
+    {% endif %}
+  </section>
+{% endblock %}

@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+
+{% block title %}Register Equipment{% endblock %}
+{% block heading %}Register Equipment{% endblock %}
+{% block subheading %}Asset IDs and serial numbers are checked for duplicates before saving{% endblock %}
+
+{# One labelled input with its error message. #}
+{% macro field(name, label, placeholder="", type="text", maxlength=100, extra="") %}
+  <div class="field {% if errors[name] %}has-error{% endif %}">
+    <label for="{{ name }}">{{ label }} <span class="required" aria-hidden="true">*</span></label>
+    <input id="{{ name }}" name="{{ name }}" type="{{ type }}"
+           value="{{ form.get(name, '') }}" placeholder="{{ placeholder }}"
+           maxlength="{{ maxlength }}" required {{ extra }}
+           {% if errors[name] %}aria-invalid="true" aria-describedby="{{ name }}-error"{% endif %}>
+    <p class="field-error" id="{{ name }}-error">{{ errors[name] or '' }}</p>
+  </div>
+{% endmacro %}
+
+{% block content %}
+  <section class="card form-card">
+    <div class="card-header">
+      <h2 class="card-title">Equipment Details</h2>
+      <span class="muted">All fields are required</span>
+    </div>
+
+    <form method="post" action="{{ url_for('main.register') }}" class="form" novalidate data-validate>
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+      <div class="form-grid">
+        {{ field('asset_id', 'Asset ID', 'e.g. IT-LAP-0001', maxlength=50) }}
+        {{ field('equipment_name', 'Equipment name', 'e.g. Laptop', maxlength=120) }}
+        {{ field('manufacturer', 'Manufacturer', 'e.g. Dell', maxlength=80) }}
+        {{ field('model', 'Model', 'e.g. Latitude 5440', maxlength=80) }}
+        {{ field('serial_number', 'Serial number', 'e.g. 5CD1234XYZ', maxlength=100) }}
+        {{ field('department', 'Department', 'Select or type a department', maxlength=80, extra='list=department-options') }}
+        {{ field('registration_date', 'Registration date', type='date', maxlength=10, extra='max=' ~ today) }}
+      </div>
+
+      <datalist id="department-options">
+        {% for department in departments %}
+          <option value="{{ department }}">
+        {% endfor %}
+      </datalist>
+
+      <div class="form-actions">
+        <a href="{{ url_for('main.inventory') }}" class="btn btn-secondary">Cancel</a>
+        <button type="submit" class="btn btn-primary">Register Asset</button>
+      </div>
+    </form>
+  </section>
+{% endblock %}
