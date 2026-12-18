@@ -2,13 +2,13 @@
  * AssetGuard IT: client-side behaviour.
  * 1. Mobile sidebar toggle
  * 2. Dismissible notifications
- * 3. Inventory table search
- * 4. Registration form validation (the server validates again)
+ * 3. Inventory filter dropdowns
+ * 4. Equipment form validation (the server validates again)
  */
 document.addEventListener("DOMContentLoaded", function () {
   setUpSidebar();
   setUpNotifications();
-  setUpTableSearch();
+  setUpFilters();
   setUpFormValidation();
 });
 
@@ -50,27 +50,13 @@ function setUpNotifications() {
   });
 }
 
-/* ---------- 3. Table search ---------- */
-function setUpTableSearch() {
-  document.querySelectorAll("[data-table-search]").forEach(function (input) {
-    var tableId = input.getAttribute("data-table-search");
-    var table = document.getElementById(tableId);
-    var emptyMessage = document.getElementById(tableId + "-empty");
-    if (!table) return;
-
-    var rows = table.querySelectorAll("tbody tr");
-
-    input.addEventListener("input", function () {
-      var query = input.value.trim().toLowerCase();
-      var visible = 0;
-
-      rows.forEach(function (row) {
-        var matches = row.textContent.toLowerCase().includes(query);
-        row.hidden = !matches;
-        if (matches) visible++;
-      });
-
-      if (emptyMessage) emptyMessage.hidden = visible > 0;
+/* ---------- 3. Inventory filters ---------- */
+// Changing a filter dropdown runs the search straight away.
+// The search itself happens on the server, so it also works without JavaScript.
+function setUpFilters() {
+  document.querySelectorAll("select[data-auto-submit]").forEach(function (select) {
+    select.addEventListener("change", function () {
+      select.form.submit();
     });
   });
 }
@@ -102,6 +88,9 @@ function setUpFormValidation() {
     if (!value) return label + " is required.";
     if (input.type === "date" && input.max && value > input.max) {
       return "Registration date cannot be in the future.";
+    }
+    if (input.type === "date" && input.min && value < input.min) {
+      return "Registration date must be 1990 or later.";
     }
     return "";
   }

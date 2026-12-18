@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+
+{% block title %}Delete {{ item.asset_id }}{% endblock %}
+{% block heading %}Delete Equipment{% endblock %}
+{% block subheading %}Please confirm this action{% endblock %}
+
+{% block content %}
+  <section class="card form-card">
+    <div class="card-header">
+      <h2 class="card-title">Delete <span class="mono">{{ item.asset_id }}</span>?</h2>
+    </div>
+
+    <div class="form">
+      <div class="alert alert-error confirm-warning" role="alert">
+        <span class="alert-icon" aria-hidden="true">!</span>
+        <span class="alert-text">This permanently removes the record from the inventory. It cannot be undone.</span>
+      </div>
+
+      <dl class="details">
+        <dt>Asset ID</dt><dd class="mono">{{ item.asset_id }}</dd>
+        <dt>Equipment</dt><dd>{{ item.equipment_name }}</dd>
+        <dt>Manufacturer / Model</dt><dd>{{ item.manufacturer }} {{ item.model }}</dd>
+        <dt>Serial number</dt><dd class="mono">{{ item.serial_number }}</dd>
+        <dt>Department</dt><dd>{{ item.department }}</dd>
+        <dt>Registered</dt><dd>{{ item.registration_date.isoformat() }}</dd>
+      </dl>
+
+      <form method="post" action="{{ url_for('equipment.delete', equipment_id=item.id) }}" class="form-actions">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <a href="{{ url_for('equipment.inventory') }}" class="btn btn-secondary">Cancel</a>
+        <button type="submit" class="btn btn-danger">Yes, delete permanently</button>
+      </form>
+    </div>
+  </section>
+{% endblock %}

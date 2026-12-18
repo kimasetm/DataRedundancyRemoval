@@ -7,11 +7,12 @@
   <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
 </head>
 <body>
-  {# Reusable sidebar link. "icon" is an SVG path. #}
-  {% macro nav_link(endpoint, label, icon) %}
+  {# Reusable sidebar link. "icon" is an SVG path; "also" lists other pages that highlight this link. #}
+  {% macro nav_link(endpoint, label, icon, also=()) %}
+    {% set active = request.endpoint == endpoint or request.endpoint in also %}
     <a href="{{ url_for(endpoint) }}"
-       class="nav-link {% if request.endpoint == endpoint %}active{% endif %}"
-       {% if request.endpoint == endpoint %}aria-current="page"{% endif %}>
+       class="nav-link {% if active %}active{% endif %}"
+       {% if active %}aria-current="page"{% endif %}>
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="{{ icon }}"/></svg>
       <span>{{ label }}</span>
     </a>
@@ -29,10 +30,10 @@
 
       <nav class="nav" aria-label="Main navigation">
         <p class="nav-heading">Overview</p>
-        {{ nav_link('main.dashboard', 'Dashboard', 'M3 13h8V3H3v10zm0 8h8v-6H3v6zm10 0h8V11h-8v10zm0-18v6h8V3h-8z') }}
+        {{ nav_link('dashboard.index', 'Dashboard', 'M3 13h8V3H3v10zm0 8h8v-6H3v6zm10 0h8V11h-8v10zm0-18v6h8V3h-8z') }}
         <p class="nav-heading">Equipment</p>
-        {{ nav_link('main.register', 'Register Equipment', 'M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z') }}
-        {{ nav_link('main.inventory', 'Inventory', 'M4 6h16v2H4V6zm0 5h16v2H4v-2zm0 5h16v2H4v-2z') }}
+        {{ nav_link('equipment.register', 'Register Equipment', 'M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z') }}
+        {{ nav_link('equipment.inventory', 'Inventory', 'M4 6h16v2H4V6zm0 5h16v2H4v-2zm0 5h16v2H4v-2z', also=('equipment.edit', 'equipment.delete')) }}
       </nav>
 
       <div class="sidebar-footer">Data Redundancy Removal System</div>
