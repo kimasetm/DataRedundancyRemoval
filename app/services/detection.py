@@ -84,10 +84,6 @@ class Classification:
         return CATEGORY_LABELS[self.category]
 
     @property
-    def is_blocked(self):
-        return self.category in (DUPLICATE, CONFLICT, INVALID)
-
-    @property
     def matched_ids(self):
         return [m.equipment.id for m in self.matches]
 
@@ -206,16 +202,27 @@ def check_identifiers(asset_id, serial_number, exclude_id=None):
 
 
 def find_similar(data, exclude_id=None):
-    """Step 4: records with a similar manufacturer, model and name, best first."""
-    query = Equipment.query
+    """Step 4: records with a similar manufacturer, model and name, best first.
+
+    Only the four columns needed for the comparison are read for every
+    record; full records are loaded just for the few that match.
+    """
+    query = db.session.query(
+        Equipment.id, Equipment.manufacturer, Equipment.model, Equipment.equipment_name
+    )
     if exclude_id is not None:
         query = query.filter(Equipment.id != exclude_id)
 
-    matches = []
-    for item in query.all():
-        score = is_similar(data, item)
+    scores = {}
+    for row in query:
+        score = is_similar(data, row)
         if score is not None:
-            matches.append(Match(item, score, "Similar manufacturer, model and name"))
+            scores[row.id] = score
+    if not scores:
+        return []
+
+    items = Equipment.query.filter(Equipment.id.in_(list(scores))).all()
+    matches = [Match(item, scores[item.id], "Similar manufacturer, model and name") for item in items]
     matches.sort(key=lambda m: (-m.score, m.equipment.asset_id))
     return matches
 
@@ -239,7 +246,8 @@ def classify(data, errors, reviewed_ids=()):
         return blocked
 
     similar = find_similar(data)
-    unreviewed = [m for m in similar if m.equipment.id not in set(reviewed_ids)]
+    reviewed = set(reviewed_ids)
+    unreviewed = [m for m in similar if m.equipment.id not in reviewed]
     if unreviewed:
         count = len(similar)
         return Classification(
