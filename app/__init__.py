@@ -23,11 +23,16 @@ def create_app(config_class=Config):
     db.init_app(app)
     _register_csrf_protection(app)
 
-    from .routes.main import main_bp
+    from .commands import register_commands
+    from .routes.dashboard import dashboard_bp
+    from .routes.equipment import equipment_bp
 
-    app.register_blueprint(main_bp)
+    app.register_blueprint(dashboard_bp)
+    app.register_blueprint(equipment_bp)
+    register_commands(app)
     _register_error_pages(app)
 
+    # Create any missing tables. This never drops or changes existing tables.
     with app.app_context():
         from . import models  # noqa: F401  (registers the tables)
 
