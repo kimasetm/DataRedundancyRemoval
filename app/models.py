@@ -131,3 +131,28 @@ class SubmissionToken(db.Model):
     token = db.Column(db.String(64), nullable=False, unique=True)
     equipment_asset_id = db.Column(db.String(50), nullable=False)
     created_at = db.Column(db.DateTime(timezone=True), nullable=False, default=utc_now)
+
+
+class AdminUser(db.Model):
+    """An administrator who can sign in and manage equipment.
+
+    Only a salted password hash is stored (Werkzeug's scrypt), never the
+    password itself. failed_logins and locked_until slow down password
+    guessing.
+    """
+
+    __tablename__ = "admin_users"
+
+    id = db.Column(db.Integer, primary_key=True)
+    username = db.Column(db.String(50), nullable=False, unique=True)
+    password_hash = db.Column(db.String(255), nullable=False)
+    is_active = db.Column(db.Boolean, nullable=False, default=True)
+    # Increased on every password change; older sessions stop working.
+    session_version = db.Column(db.Integer, nullable=False, default=1)
+    failed_logins = db.Column(db.Integer, nullable=False, default=0)
+    locked_until = db.Column(db.DateTime(timezone=True), nullable=True)
+    last_login_at = db.Column(db.DateTime(timezone=True), nullable=True)
+    created_at = db.Column(db.DateTime(timezone=True), nullable=False, default=utc_now)
+
+    def __repr__(self):
+        return f"<AdminUser {self.username}>"

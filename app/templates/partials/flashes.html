@@ -1,0 +1,14 @@
+{# Flash notifications (success, info, warning, error). #}
+{% with messages = get_flashed_messages(with_categories=true) %}
+  {% if messages %}
+    <div class="notifications">
+      {% for category, message in messages %}
+        <div class="alert alert-{{ category }}" role="{{ 'alert' if category == 'error' else 'status' }}">
+          <span class="alert-icon" aria-hidden="true">{{ {'success': '✓', 'info': 'i'}.get(category, '!') }}</span>
+          <span class="alert-text">{{ message }}</span>
+          <button type="button" class="alert-close" aria-label="Dismiss notification" data-dismiss>&times;</button>
+        </div>
+      {% endfor %}
+    </div>
+  {% endif %}
+{% endwith %}
