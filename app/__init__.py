@@ -24,11 +24,13 @@ def create_app(config_class=Config):
     _register_csrf_protection(app)
 
     from .commands import register_commands
+    from .routes.audit import audit_bp
     from .routes.dashboard import dashboard_bp
     from .routes.equipment import equipment_bp
 
     app.register_blueprint(dashboard_bp)
     app.register_blueprint(equipment_bp)
+    app.register_blueprint(audit_bp)
     register_commands(app)
     _register_error_pages(app)
 
