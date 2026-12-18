@@ -1,0 +1,42 @@
+{# Equipment form fields shared by the register and edit pages.
+   Expects: form (dict of values), errors (dict of messages), departments, today.
+   Set show_status = true to include the status dropdown (edit page). #}
+
+{% macro field(name, label, placeholder="", type="text", maxlength=100, extra="") %}
+  <div class="field {% if errors[name] %}has-error{% endif %}">
+    <label for="{{ name }}">{{ label }} <span class="required" aria-hidden="true">*</span></label>
+    <input id="{{ name }}" name="{{ name }}" type="{{ type }}"
+           value="{{ form.get(name, '') }}" placeholder="{{ placeholder }}"
+           maxlength="{{ maxlength }}" required {{ extra }}
+           {% if errors[name] %}aria-invalid="true" aria-describedby="{{ name }}-error"{% endif %}>
+    <p class="field-error" id="{{ name }}-error">{{ errors[name] or '' }}</p>
+  </div>
+{% endmacro %}
+
+<div class="form-grid">
+  {{ field('asset_id', 'Asset ID', 'e.g. IT-LAP-0001', maxlength=50) }}
+  {{ field('equipment_name', 'Equipment name', 'e.g. Laptop', maxlength=120) }}
+  {{ field('manufacturer', 'Manufacturer', 'e.g. Nimbus Computing', maxlength=80) }}
+  {{ field('model', 'Model', 'e.g. AeroBook 14', maxlength=80) }}
+  {{ field('serial_number', 'Serial number', 'e.g. NMB-14A-77201', maxlength=100) }}
+  {{ field('department', 'Department', 'Select or type a department', maxlength=80, extra='list=department-options') }}
+  {{ field('registration_date', 'Registration date', type='date', maxlength=10, extra='min=1990-01-01 max=' ~ today) }}
+
+  {% if show_status %}
+    <div class="field {% if errors['status'] %}has-error{% endif %}">
+      <label for="status">Verification status <span class="required" aria-hidden="true">*</span></label>
+      <select id="status" name="status" required>
+        {% for value, label in statuses.items() %}
+          <option value="{{ value }}" {% if form.get('status') == value %}selected{% endif %}>{{ label }}</option>
+        {% endfor %}
+      </select>
+      <p class="field-error" id="status-error">{{ errors['status'] or '' }}</p>
+    </div>
+  {% endif %}
+</div>
+
+<datalist id="department-options">
+  {% for department in departments %}
+    <option value="{{ department }}">
+  {% endfor %}
+</datalist>

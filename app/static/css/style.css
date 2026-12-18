@@ -388,6 +388,11 @@ a {
   font-size: 13px;
 }
 
+/* Keep IDs like DEMO-LAP-0001 on one line instead of breaking at hyphens. */
+.table td.mono {
+  white-space: nowrap;
+}
+
 .badge {
   display: inline-block;
   padding: 2px 10px;
@@ -407,17 +412,6 @@ a {
   color: var(--color-warning);
 }
 
-.search input {
-  width: 320px;
-  max-width: 100%;
-  padding: 8px 12px;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius);
-  font: inherit;
-  font-size: 14px;
-}
-
-.no-results,
 .empty-state {
   text-align: center;
   color: var(--color-muted);
@@ -460,7 +454,8 @@ a {
   color: var(--color-danger);
 }
 
-.field input {
+.field input,
+.field select {
   width: 100%;
   padding: 9px 12px;
   border: 1px solid #cfd5dd;
@@ -469,7 +464,8 @@ a {
   background: #fff;
 }
 
-.field input:focus {
+.field input:focus,
+.field select:focus {
   border-color: var(--color-primary);
   outline: 3px solid rgba(29, 78, 216, 0.15);
   outline-offset: 0;
@@ -482,7 +478,8 @@ a {
   margin-top: 4px;
 }
 
-.has-error input {
+.has-error input,
+.has-error select {
   border-color: var(--color-danger);
 }
 
@@ -528,6 +525,171 @@ a {
   background: #f3f4f6;
 }
 
+.btn-danger {
+  background: var(--color-danger);
+  color: #fff;
+}
+
+.btn-danger:hover {
+  background: #991b1b;
+}
+
+.btn-danger-outline {
+  background: #fff;
+  border-color: #fecdca;
+  color: var(--color-danger);
+}
+
+.btn-danger-outline:hover {
+  background: var(--color-danger-bg);
+}
+
+.btn-small {
+  padding: 5px 10px;
+  font-size: 13px;
+}
+
+/* Pushes a button to the left edge of .form-actions (e.g. Delete). */
+.form-actions-start {
+  margin-right: auto;
+}
+
+/* ---------- Inventory filters ---------- */
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px 16px;
+  padding: 16px 20px;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.filter {
+  display: grid;
+  gap: 4px;
+  min-width: 160px;
+}
+
+.filter-search {
+  flex: 1 1 260px;
+}
+
+.filter label {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--color-muted);
+}
+
+.filter input,
+.filter select {
+  padding: 8px 10px;
+  border: 1px solid #cfd5dd;
+  border-radius: var(--radius);
+  font: inherit;
+  font-size: 14px;
+  background: #fff;
+}
+
+.filter-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.result-count {
+  padding: 10px 20px 0;
+  font-size: 13px;
+  color: var(--color-muted);
+}
+
+.row-actions {
+  white-space: nowrap;
+  text-align: right;
+}
+
+.row-actions .btn + .btn {
+  margin-left: 6px;
+}
+
+/* ---------- Dashboard extras ---------- */
+a.stat-card {
+  color: inherit;
+  text-decoration: none;
+}
+
+a.stat-card:hover {
+  border-color: #c7cdd6;
+}
+
+.dashboard-grid {
+  display: grid;
+  grid-template-columns: 2fr 1fr;
+  gap: 24px;
+  align-items: start;
+}
+
+.breakdown {
+  list-style: none;
+  margin: 0;
+  padding: 8px 20px 16px;
+}
+
+.breakdown li {
+  padding: 8px 0;
+}
+
+.breakdown-row {
+  display: flex;
+  justify-content: space-between;
+  color: inherit;
+  text-decoration: none;
+  font-size: 14px;
+}
+
+.breakdown-row:hover .breakdown-name {
+  color: var(--color-primary);
+  text-decoration: underline;
+}
+
+.breakdown-count {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.breakdown-bar {
+  display: block;
+  height: 6px;
+  margin-top: 6px;
+  border-radius: 3px;
+  background: #bfd3fb;
+}
+
+.breakdown-empty {
+  padding: 20px;
+  color: var(--color-muted);
+}
+
+/* ---------- Delete confirmation ---------- */
+.confirm-warning {
+  margin-bottom: 20px;
+}
+
+.details {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 10px 24px;
+  margin: 0;
+  font-size: 14px;
+}
+
+.details dt {
+  font-weight: 600;
+  color: var(--color-muted);
+}
+
+.details dd {
+  margin: 0;
+}
+
 /* ---------- Utilities ---------- */
 .muted {
   color: var(--color-muted);
@@ -557,6 +719,10 @@ a {
 @media (max-width: 1100px) {
   .stats-grid {
     grid-template-columns: repeat(2, 1fr);
+  }
+
+  .dashboard-grid {
+    grid-template-columns: 1fr;
   }
 }
 
@@ -630,11 +796,6 @@ a {
     font-size: 26px;
   }
 
-  .search,
-  .search input {
-    width: 100%;
-  }
-
   .table thead {
     display: none;
   }
@@ -661,6 +822,30 @@ a {
     font-weight: 600;
     color: var(--color-muted);
     text-align: left;
+  }
+
+  .filter,
+  .filter-actions {
+    flex: 1 1 100%;
+  }
+
+  .filter-actions .btn {
+    flex: 1;
+    text-align: center;
+  }
+
+  .table td.row-actions {
+    justify-content: flex-end;
+    gap: 8px;
+    padding-top: 8px;
+  }
+
+  .table td.row-actions::before {
+    content: none;
+  }
+
+  .form-actions {
+    flex-wrap: wrap;
   }
 
   .form-actions .btn {

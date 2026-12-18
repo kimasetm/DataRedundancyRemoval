@@ -1,5 +1,6 @@
-{% if asset.status == "verified" %}
-  <span class="badge badge-success">Verified</span>
+{# Expects "item" (an Equipment row). #}
+{% if item.status == "verified" %}
+  <span class="badge badge-success">{{ item.status_label }}</span>
 {% else %}
-  <span class="badge badge-warning">Needs review</span>
+  <span class="badge badge-warning">{{ item.status_label }}</span>
 {% endif %}
