@@ -2,7 +2,13 @@
 
 from flask import Blueprint, render_template
 
-from ..services.equipment import dashboard_stats, department_breakdown, recent_equipment
+from ..models import AuditLog
+from ..services.equipment import (
+    dashboard_stats,
+    department_breakdown,
+    detection_activity,
+    recent_equipment,
+)
 
 dashboard_bp = Blueprint("dashboard", __name__)
 
@@ -14,4 +20,6 @@ def index():
         stats=dashboard_stats(),
         recent=recent_equipment(),
         departments=department_breakdown(),
+        activity=detection_activity(),
+        events=AuditLog.EVENTS,
     )

@@ -1,0 +1,52 @@
+{# Shows the result of the duplicate-detection algorithm and the existing
+   records it matched. Expects "classification". #}
+{% set c = classification %}
+<section class="classification classification-{{ c.category }}" aria-labelledby="classification-title">
+  <div class="classification-header">
+    <span class="category-badge category-{{ c.category }}">{{ c.label }}</span>
+    <h3 id="classification-title" class="classification-title">
+      {% if c.category == 'possible_duplicate' %}
+        Please review before saving
+      {% elif c.category == 'duplicate' %}
+        Already registered: not saved
+      {% elif c.category == 'conflict' %}
+        Identifiers conflict with existing records: not saved
+      {% else %}
+        Not saved
+      {% endif %}
+    </h3>
+  </div>
+  <p class="classification-message">{{ c.message }}</p>
+
+  {% if c.matches %}
+    <div class="table-wrap">
+      <table class="table table-compact">
+        <caption class="visually-hidden">Existing records that matched</caption>
+        <thead>
+          <tr>
+            <th scope="col">Asset ID</th>
+            <th scope="col">Equipment</th>
+            <th scope="col">Manufacturer / Model</th>
+            <th scope="col">Serial Number</th>
+            <th scope="col">Department</th>
+            <th scope="col">Match</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for m in c.matches %}
+            <tr>
+              <td data-label="Asset ID" class="mono">{{ m.equipment.asset_id }}</td>
+              <td data-label="Equipment">{{ m.equipment.equipment_name }}</td>
+              <td data-label="Manufacturer / Model">{{ m.equipment.manufacturer }} {{ m.equipment.model }}</td>
+              <td data-label="Serial Number" class="mono">{{ m.equipment.serial_number }}</td>
+              <td data-label="Department">{{ m.equipment.department }}</td>
+              <td data-label="Match">
+                {{ m.reason }}{% if c.category == 'possible_duplicate' %} ({{ (m.score * 100)|round|int }}% similar){% endif %}
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% endif %}
+</section>

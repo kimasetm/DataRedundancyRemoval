@@ -13,6 +13,9 @@
 
     <form method="post" action="{{ url_for('equipment.edit', equipment_id=item.id) }}" class="form" novalidate data-validate>
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      {% if classification %}
+        {% include "partials/classification.html" %}
+      {% endif %}
       {% set show_status = true %}
       {% include "partials/equipment_fields.html" %}
 
