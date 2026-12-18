@@ -9,8 +9,10 @@ from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from app.commands import DEMO_EQUIPMENT
 from app.config import normalize_database_url
 from app.extensions import db
-from app.models import DuplicateAttempt, Equipment
+from app.models import AuditLog, Equipment
+from app.services import detection
 from app.services import equipment as service
+from helpers import register
 
 
 def make_equipment(**overrides):
@@ -47,8 +49,7 @@ def ctx(app):
 
 def test_tables_exist(ctx):
     tables = inspect(db.engine).get_table_names()
-    assert "equipment" in tables
-    assert "duplicate_attempts" in tables
+    assert {"equipment", "audit_log", "submission_tokens"} <= set(tables)
 
 
 def test_unique_constraints_have_portable_names(ctx):
@@ -121,7 +122,7 @@ def test_database_url_normalization(url, expected):
 )
 def test_invalid_values_are_rejected(client, valid_asset, field, value, message):
     valid_asset[field] = value
-    response = client.post("/equipment/new", data=valid_asset)
+    response = register(client, valid_asset)
     assert response.status_code == 400
     assert message in response.get_data(as_text=True)
 
@@ -240,7 +241,7 @@ def test_saving_without_changing_ids_is_not_a_duplicate(client, sample_items):
     item = db.session.get(Equipment, 1)
     response = client.post("/equipment/1/edit", data=edit_form(item, model="AeroBook 14 Gen 2"))
     assert response.status_code == 302
-    assert DuplicateAttempt.query.count() == 0
+    assert AuditLog.query.count() == 0
 
 
 def test_edit_cannot_take_another_items_serial(client, sample_items):
@@ -249,11 +250,11 @@ def test_edit_cannot_take_another_items_serial(client, sample_items):
         "/equipment/1/edit", data=edit_form(item, serial_number="iwi-lp4-00001")
     )
     assert response.status_code == 409
-    assert "Serial number IWI-LP4-00001 is already registered." in response.get_data(as_text=True)
+    assert "Serial number IWI-LP4-00001 is already registered under IT-PRN-0001" in response.get_data(as_text=True)
 
     db.session.expire_all()
     assert db.session.get(Equipment, 1).serial_number == "NMB-14A-00001"
-    assert DuplicateAttempt.query.count() == 1
+    assert AuditLog.query.count() == 1
 
 
 def test_edit_missing_item_returns_404(client):
@@ -294,7 +295,7 @@ def failing_commit():
 def test_failed_save_rolls_back_and_shows_error(client, app, valid_asset, monkeypatch):
     with app.app_context():
         monkeypatch.setattr(db.session, "commit", failing_commit)
-        response = client.post("/equipment/new", data=valid_asset)
+        response = register(client, valid_asset)
         monkeypatch.undo()
 
         assert response.status_code == 500
@@ -315,15 +316,15 @@ def test_failed_delete_keeps_item(client, sample_items, monkeypatch):
 def test_unique_constraint_catches_race_condition(client, sample_items, valid_asset, monkeypatch):
     """Simulate two users saving the same item at once: the app check passes,
     but the database UNIQUE constraint still blocks the duplicate."""
-    monkeypatch.setattr(service, "find_duplicates", lambda *args, **kwargs: [])
+    monkeypatch.setattr(detection, "check_identifiers", lambda *args, **kwargs: None)
     duplicate = dict(valid_asset, asset_id="IT-LAP-0001", serial_number="NEW-SERIAL")
 
-    response = client.post("/equipment/new", data=duplicate)
+    response = register(client, duplicate)
 
     assert response.status_code == 409
     assert "just registered by another user" in response.get_data(as_text=True)
     assert Equipment.query.count() == 3
-    assert DuplicateAttempt.query.count() == 1
+    assert AuditLog.query.count() == 1
 
 
 # ---------------------------------------------------------------------------

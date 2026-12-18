@@ -4,7 +4,8 @@ import re
 from datetime import date, timedelta
 
 from app.config import TestConfig
-from app.models import DuplicateAttempt, Equipment
+from app.models import AuditLog, Equipment
+from helpers import register
 
 
 def stat(html, name):
@@ -38,11 +39,11 @@ def test_unknown_page_shows_friendly_404(client):
 # ---------- Registration ----------
 
 def test_register_valid_asset(client, app, valid_asset):
-    response = client.post("/equipment/new", data=valid_asset, follow_redirects=True)
+    response = register(client, valid_asset, follow_redirects=True)
     html = response.get_data(as_text=True)
 
     assert response.status_code == 200
-    assert "Equipment IT-LAP-0001 registered successfully." in html
+    assert "Unique data: IT-LAP-0001 registered." in html
     assert "5CD1234XYZ" in html  # visible in the inventory table
 
     with app.app_context():
@@ -54,7 +55,7 @@ def test_register_valid_asset(client, app, valid_asset):
 def test_identifiers_are_normalized(client, app, valid_asset):
     valid_asset["asset_id"] = "  it-lap-0001 "
     valid_asset["serial_number"] = "5cd1234xyz"
-    client.post("/equipment/new", data=valid_asset)
+    register(client, valid_asset)
 
     with app.app_context():
         item = Equipment.query.one()
@@ -63,7 +64,7 @@ def test_identifiers_are_normalized(client, app, valid_asset):
 
 
 def test_missing_fields_are_rejected(client, app):
-    response = client.post("/equipment/new", data={})
+    response = register(client, {})
     html = response.get_data(as_text=True)
 
     assert response.status_code == 400
@@ -76,54 +77,55 @@ def test_missing_fields_are_rejected(client, app):
 
 def test_future_registration_date_is_rejected(client, valid_asset):
     valid_asset["registration_date"] = (date.today() + timedelta(days=1)).isoformat()
-    response = client.post("/equipment/new", data=valid_asset)
+    response = register(client, valid_asset)
     assert response.status_code == 400
     assert "cannot be in the future" in response.get_data(as_text=True)
 
 
 def test_invalid_date_is_rejected(client, valid_asset):
     valid_asset["registration_date"] = "15/01/2026"
-    response = client.post("/equipment/new", data=valid_asset)
+    response = register(client, valid_asset)
     assert response.status_code == 400
     assert "Enter a valid date" in response.get_data(as_text=True)
 
 
 def test_form_keeps_values_after_error(client, valid_asset):
     valid_asset["equipment_name"] = ""
-    html = client.post("/equipment/new", data=valid_asset).get_data(as_text=True)
+    html = register(client, valid_asset).get_data(as_text=True)
     assert 'value="Latitude 5440"' in html
 
 
 # ---------- Duplicate prevention ----------
 
-def test_duplicate_asset_id_is_blocked_and_counted(client, app, valid_asset):
-    client.post("/equipment/new", data=valid_asset)
+def test_reused_asset_id_is_blocked_as_conflict(client, app, valid_asset):
+    register(client, valid_asset)
 
     duplicate = dict(valid_asset, serial_number="DIFFERENT-SERIAL", asset_id="it-lap-0001")
-    response = client.post("/equipment/new", data=duplicate)
+    response = register(client, duplicate)
 
     assert response.status_code == 409
-    assert "Duplicate prevented: Asset ID IT-LAP-0001 is already registered." in response.get_data(as_text=True)
+    html = response.get_data(as_text=True)
+    assert "Conflicting data: Asset ID IT-LAP-0001 already belongs to IT-LAP-0001" in html
     with app.app_context():
         assert Equipment.query.count() == 1
-        assert DuplicateAttempt.query.count() == 1
+        assert AuditLog.query.count() == 1
 
 
-def test_duplicate_serial_number_is_blocked(client, app, valid_asset):
-    client.post("/equipment/new", data=valid_asset)
+def test_reused_serial_number_is_blocked_as_conflict(client, app, valid_asset):
+    register(client, valid_asset)
 
     duplicate = dict(valid_asset, asset_id="IT-LAP-0002", serial_number=" 5cd1234xyz ")
-    response = client.post("/equipment/new", data=duplicate)
+    response = register(client, duplicate)
 
     assert response.status_code == 409
-    assert "Serial number 5CD1234XYZ is already registered." in response.get_data(as_text=True)
+    assert "Serial number 5CD1234XYZ is already registered under IT-LAP-0001" in response.get_data(as_text=True)
     with app.app_context():
         assert Equipment.query.count() == 1
 
 
 def test_dashboard_reflects_real_data(client, valid_asset):
-    client.post("/equipment/new", data=valid_asset)
-    client.post("/equipment/new", data=valid_asset)  # blocked duplicate
+    register(client, valid_asset)
+    register(client, valid_asset)  # blocked duplicate
 
     html = client.get("/").get_data(as_text=True)
     assert stat(html, "total_assets") == 1
@@ -137,7 +139,7 @@ def test_dashboard_reflects_real_data(client, valid_asset):
 
 def test_user_input_is_escaped(client, valid_asset):
     valid_asset["equipment_name"] = "<script>alert(1)</script>"
-    html = client.post("/equipment/new", data=valid_asset, follow_redirects=True).get_data(as_text=True)
+    html = register(client, valid_asset, follow_redirects=True).get_data(as_text=True)
     assert "<script>alert(1)</script>" not in html
     assert "&lt;script&gt;" in html
 
@@ -149,7 +151,7 @@ def test_post_without_csrf_token_is_rejected(valid_asset):
         CSRF_ENABLED = True
 
     client = create_app(CsrfTestConfig).test_client()
-    response = client.post("/equipment/new", data=valid_asset)
+    response = register(client, valid_asset)
     assert response.status_code == 400
     assert "form session expired" in response.get_data(as_text=True)
 
@@ -164,5 +166,5 @@ def test_post_with_csrf_token_is_accepted(valid_asset):
     html = client.get("/equipment/new").get_data(as_text=True)
     token = re.search(r'name="csrf_token" value="([^"]+)"', html).group(1)
 
-    response = client.post("/equipment/new", data=dict(valid_asset, csrf_token=token))
+    response = register(client, valid_asset, csrf_token=token)
     assert response.status_code == 302  # redirect to inventory on success
