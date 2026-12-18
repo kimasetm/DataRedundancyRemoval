@@ -97,7 +97,7 @@ Render environment page or the Neon connection string.
 ## Architecture
 
 ```mermaid
-flowchart LR
+flowchart TB
     user(["Administrator<br/>browser (desktop / mobile)"])
 
     subgraph render["Render web service (free plan)"]
