@@ -1,0 +1,108 @@
+{% extends "base.html" %}
+
+{% block title %}Inventory{% endblock %}
+{% block heading %}Equipment Inventory{% endblock %}
+{% block subheading %}{{ total }} registered item{{ '' if total == 1 else 's' }}{% endblock %}
+{% block actions %}
+  <a href="{{ url_for('equipment.register') }}" class="btn btn-primary">+ Register Equipment</a>
+{% endblock %}
+
+{% block content %}
+  <section class="card">
+    {# Search and filters use GET so results can be bookmarked or shared. #}
+    <form method="get" action="{{ url_for('equipment.inventory') }}" class="filters" role="search">
+      <div class="filter filter-search">
+        <label for="q">Search</label>
+        <input id="q" name="q" type="search" value="{{ filters.q }}"
+               placeholder="Asset ID, name, manufacturer, model, serial…" maxlength="100">
+      </div>
+      <div class="filter">
+        <label for="department">Department</label>
+        <select id="department" name="department" data-auto-submit>
+          <option value="">All departments</option>
+          {% for department in department_options %}
+            <option value="{{ department }}" {% if filters.department == department %}selected{% endif %}>{{ department }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="filter">
+        <label for="status">Status</label>
+        <select id="status" name="status" data-auto-submit>
+          <option value="">All statuses</option>
+          {% for value, label in statuses.items() %}
+            <option value="{{ value }}" {% if filters.status == value %}selected{% endif %}>{{ label }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="filter">
+        <label for="sort">Sort by</label>
+        <select id="sort" name="sort" data-auto-submit>
+          {% for value, label in sort_options.items() %}
+            <option value="{{ value }}" {% if filters.sort == value %}selected{% endif %}>{{ label }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="filter-actions">
+        <button type="submit" class="btn btn-primary">Search</button>
+        {% if is_filtered %}
+          <a href="{{ url_for('equipment.inventory') }}" class="btn btn-secondary">Clear</a>
+        {% endif %}
+      </div>
+    </form>
+
+    {% if items %}
+      {% if is_filtered %}
+        <p class="result-count">Showing {{ items|length }} of {{ total }} item{{ '' if total == 1 else 's' }}</p>
+      {% endif %}
+      <div class="table-wrap">
+        <table class="table" id="inventory-table">
+          <thead>
+            <tr>
+              <th scope="col">Asset ID</th>
+              <th scope="col">Equipment</th>
+              <th scope="col">Manufacturer</th>
+              <th scope="col">Model</th>
+              <th scope="col">Serial Number</th>
+              <th scope="col">Department</th>
+              <th scope="col">Registered</th>
+              <th scope="col">Status</th>
+              <th scope="col"><span class="visually-hidden">Actions</span></th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for item in items %}
+              <tr>
+                <td data-label="Asset ID" class="mono">{{ item.asset_id }}</td>
+                <td data-label="Equipment">{{ item.equipment_name }}</td>
+                <td data-label="Manufacturer">{{ item.manufacturer }}</td>
+                <td data-label="Model">{{ item.model }}</td>
+                <td data-label="Serial Number" class="mono">{{ item.serial_number }}</td>
+                <td data-label="Department">{{ item.department }}</td>
+                <td data-label="Registered">{{ item.registration_date.isoformat() }}</td>
+                <td data-label="Status">{% include "partials/status_badge.html" %}</td>
+                <td class="row-actions">
+                  <a href="{{ url_for('equipment.edit', equipment_id=item.id) }}" class="btn btn-small btn-secondary"
+                     aria-label="Edit {{ item.asset_id }}">Edit</a>
+                  <a href="{{ url_for('equipment.delete', equipment_id=item.id) }}" class="btn btn-small btn-danger-outline"
+                     aria-label="Delete {{ item.asset_id }}">Delete</a>
+                </td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% elif is_filtered %}
+      <div class="empty-state">
+        <p class="empty-title">No equipment matches your search</p>
+        <p class="empty-text">Try different keywords or clear the filters.</p>
+        <a href="{{ url_for('equipment.inventory') }}" class="btn btn-secondary">Clear filters</a>
+      </div>
+    {% else %}
+      <div class="empty-state">
+        <p class="empty-title">The inventory is empty</p>
+        <p class="empty-text">Registered equipment will appear here.</p>
+        <a href="{{ url_for('equipment.register') }}" class="btn btn-primary">Register Equipment</a>
+      </div>
+    {% endif %}
+  </section>
+{% endblock %}

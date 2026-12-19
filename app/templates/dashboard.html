@@ -1,0 +1,118 @@
+{% extends "base.html" %}
+
+{% block title %}Dashboard{% endblock %}
+{% block heading %}Dashboard{% endblock %}
+{% block subheading %}Overview of registered IT equipment{% endblock %}
+{% block actions %}
+  <a href="{{ url_for('equipment.register') }}" class="btn btn-primary">+ Register Equipment</a>
+{% endblock %}
+
+{% block content %}
+  <section class="stats-grid" aria-label="Equipment statistics">
+    <a class="stat-card" href="{{ url_for('equipment.inventory') }}">
+      <p class="stat-label">Total Registered Assets</p>
+      <p class="stat-value" data-stat="total_assets">{{ stats.total_assets }}</p>
+      <p class="stat-note">All equipment in the inventory</p>
+    </a>
+    <a class="stat-card stat-danger" href="{{ url_for('audit.index') }}">
+      <p class="stat-label">Duplicate Attempts Prevented</p>
+      <p class="stat-value" data-stat="duplicates_prevented">{{ stats.duplicates_prevented }}</p>
+      <p class="stat-note">Duplicates, conflicts and rejected matches</p>
+    </a>
+    <a class="stat-card stat-success" href="{{ url_for('equipment.inventory', status='verified') }}">
+      <p class="stat-label">Verified Unique Assets</p>
+      <p class="stat-value" data-stat="verified_assets">{{ stats.verified_assets }}</p>
+      <p class="stat-note">Passed the uniqueness checks</p>
+    </a>
+    <a class="stat-card stat-warning" href="{{ url_for('equipment.inventory', status='pending') }}">
+      <p class="stat-label">Requiring Verification</p>
+      <p class="stat-value" data-stat="pending_assets">{{ stats.pending_assets }}</p>
+      <p class="stat-note">Flagged for manual review</p>
+    </a>
+  </section>
+
+  <div class="dashboard-grid">
+    <section class="card">
+      <div class="card-header">
+        <h2 class="card-title">Recently Registered</h2>
+        <a href="{{ url_for('equipment.inventory') }}" class="link">View full inventory →</a>
+      </div>
+
+      {% if recent %}
+        <div class="table-wrap">
+          <table class="table">
+            <thead>
+              <tr>
+                <th scope="col">Asset ID</th>
+                <th scope="col">Equipment</th>
+                <th scope="col">Department</th>
+                <th scope="col">Registered</th>
+                <th scope="col">Status</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for item in recent %}
+                <tr>
+                  <td data-label="Asset ID" class="mono">
+                    <a href="{{ url_for('equipment.edit', equipment_id=item.id) }}" class="link">{{ item.asset_id }}</a>
+                  </td>
+                  <td data-label="Equipment">{{ item.equipment_name }}</td>
+                  <td data-label="Department">{{ item.department }}</td>
+                  <td data-label="Registered">{{ item.registration_date.isoformat() }}</td>
+                  <td data-label="Status">{% include "partials/status_badge.html" %}</td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      {% else %}
+        <div class="empty-state">
+          <p class="empty-title">No equipment registered yet</p>
+          <p class="empty-text">Statistics will update as soon as you register your first item.</p>
+          <a href="{{ url_for('equipment.register') }}" class="btn btn-primary">Register your first item</a>
+        </div>
+      {% endif %}
+    </section>
+
+    <div class="side-column">
+    <section class="card">
+      <div class="card-header">
+        <h2 class="card-title">Duplicate Detection</h2>
+        <a href="{{ url_for('audit.index') }}" class="link">Audit log →</a>
+      </div>
+      <ul class="breakdown">
+        {% for event, label in events.items() %}
+          <li>
+            <a href="{{ url_for('audit.index', event=event) }}" class="breakdown-row">
+              <span class="breakdown-name">{{ label }}</span>
+              <span class="breakdown-count" data-activity="{{ event }}">{{ activity[event] }}</span>
+            </a>
+          </li>
+        {% endfor %}
+      </ul>
+    </section>
+
+    <section class="card">
+      <div class="card-header">
+        <h2 class="card-title">Equipment by Department</h2>
+      </div>
+      {% if departments %}
+        <ul class="breakdown">
+          {% set largest = departments[0][1] %}
+          {% for department, count in departments %}
+            <li>
+              <a href="{{ url_for('equipment.inventory', department=department) }}" class="breakdown-row">
+                <span class="breakdown-name">{{ department }}</span>
+                <span class="breakdown-count">{{ count }}</span>
+              </a>
+              <span class="breakdown-bar" style="width: {{ (count / largest * 100)|round|int }}%" aria-hidden="true"></span>
+            </li>
+          {% endfor %}
+        </ul>
+      {% else %}
+        <p class="empty-text breakdown-empty">Department totals appear once equipment is registered.</p>
+      {% endif %}
+    </section>
+    </div>
+  </div>
+{% endblock %}

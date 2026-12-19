@@ -1,0 +1,19 @@
+# Web framework
+Flask==3.1.3
+Werkzeug==3.1.9
+
+# Database ORM
+Flask-SQLAlchemy==3.1.1
+SQLAlchemy==2.1.10
+
+# PostgreSQL driver for Neon (binary wheels include libpq, nothing to compile)
+psycopg[binary]==3.3.10
+
+# Production web server for Render
+gunicorn==27.0.1
+
+# Loads settings from a local .env file
+python-dotenv==1.2.4
+
+# Testing
+pytest==9.2.0
