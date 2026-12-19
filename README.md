@@ -486,7 +486,3 @@ gunicorn.conf.py         Gunicorn settings for Render
 render.yaml              optional Render Blueprint (free plan, no secrets)
 .env.example             placeholder settings (copy to .env, never commit .env)
 ```
-
----
-
-Built by **kimasetm** for the CodeAlpha Cloud Computing internship.
