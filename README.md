@@ -6,9 +6,6 @@ the database before it is saved. Exact duplicates and conflicting identifiers
 are blocked, look-alike records go to a person for review, and only unique,
 verified records are stored.
 
-Built for the **CodeAlpha Cloud Computing internship, Project 1: Data
-Redundancy Removal System**.
-
 ![Python](https://img.shields.io/badge/Python-3.14-3776AB?logo=python&logoColor=white)
 ![Flask](https://img.shields.io/badge/Flask-3.1-000000?logo=flask)
 ![SQLAlchemy](https://img.shields.io/badge/SQLAlchemy-2.1-D71F00)
